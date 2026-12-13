@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chatbot</title>
+  <meta name="description" content="">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main class="portada">
+    <h1 id="titulo"></h1>
+    <p id="subtitulo"></p>
+  </main>
+
+  <button class="burbuja" id="burbuja" aria-label="Abrir chat" aria-expanded="false" aria-controls="chat">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2z"/></svg>
+  </button>
+
+  <section class="chat" id="chat" role="dialog" aria-labelledby="chat-nombre" hidden>
+    <header class="chat__cabecera">
+      <span id="chat-nombre"></span>
+      <button class="chat__cerrar" id="cerrar" aria-label="Cerrar chat">&times;</button>
+    </header>
+    <div class="chat__mensajes" id="mensajes" aria-live="polite"></div>
+    <form class="chat__escribir" id="formulario">
+      <input type="text" id="entrada" placeholder="Escribe tu mensaje..." aria-label="Escribe tu mensaje" autocomplete="off">
+      <button type="submit" aria-label="Enviar">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>
+      </button>
+    </form>
+  </section>
+
+  <script src="js/chatbot.js"></script>
+</body>
+</html>

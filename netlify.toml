@@ -1,0 +1,14 @@
+# Configuración de Netlify (no hace falta tocarla)
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["config.js"]
+
+# Atajo: /api/chat llama a la función que habla con Gemini
+[[redirects]]
+  from = "/api/chat"
+  to = "/.netlify/functions/chat"
+  status = 200
