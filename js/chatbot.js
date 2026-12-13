@@ -29,6 +29,18 @@
     return "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
   }
 
+  function normalizar(texto) {
+    return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  // Respaldo: solo si la inteligencia artificial falla, buscar una palabra clave
+  function buscarPorPalabras(texto) {
+    const limpio = normalizar(texto);
+    return CONFIG.opciones.find(function (o) {
+      return o.respuesta && (o.palabras || []).some(function (p) { return limpio.includes(normalizar(p)); });
+    });
+  }
+
   function recordar(rol, texto) {
     historial.push({ rol: rol, texto: texto });
     if (historial.length > (CONFIG.memoria || 10)) historial.shift();
@@ -122,7 +134,12 @@
         return datos;
       })
       .catch(function (e) {
-        return { respuesta: CONFIG.sinRespuesta, guardar: false, diagnostico: e && e.message };
+        const diagnostico = (e && e.message) || "Error desconocido";
+        const opcion = buscarPorPalabras(texto);
+        if (opcion) {
+          return { respuesta: opcion.respuesta, boton: opcion.whatsapp ? opcion.titulo : "", guardar: false, diagnostico: diagnostico };
+        }
+        return { respuesta: CONFIG.sinRespuesta, guardar: false, diagnostico: diagnostico };
       });
   }
 

@@ -33,6 +33,8 @@ const CONFIG = {
   // Botones de opciones, en orden.
   //  - respuesta: lo que contesta el chatbot al tocar el botón. La inteligencia artificial
   //    también usa estas respuestas como la información del negocio.
+  //  - palabras: solo se usan si la inteligencia artificial falla. Si el mensaje escrito contiene
+  //    alguna, responde esta opción (sin importar tildes ni mayúsculas).
   //  - whatsapp: mensaje para WhatsApp. Con "respuesta" se muestra un botón; sin "respuesta" abre WhatsApp directo.
   //  - textoBotonWhatsapp: texto de ese botón.
   //  - ia: "reservar" o "persona". Marca qué botón de WhatsApp muestra la inteligencia artificial
@@ -40,21 +42,25 @@ const CONFIG = {
   opciones: [
     {
       titulo: "Servicios y precios",
-      respuesta: "Corte de pelo $350.\nArreglo de barba $250.\nCorte y barba $500."
+      respuesta: "Corte de pelo $350.\nArreglo de barba $250.\nCorte y barba $500.",
+      palabras: ["precio", "cuánto"]
     },
     {
       titulo: "Horarios",
-      respuesta: "Atendemos de martes a sábado, de 10 a 20 horas."
+      respuesta: "Atendemos de martes a sábado, de 10 a 20 horas.",
+      palabras: ["horario", "abren"]
     },
     {
       titulo: "Ubicación",
-      respuesta: "Estamos en Av. Ejemplo 1234."
+      respuesta: "Estamos en Av. Ejemplo 1234.",
+      palabras: ["dónde", "dirección"]
     },
     {
       titulo: "Reservar turno",
       respuesta: "Para reservar tu turno, escríbenos por WhatsApp y te confirmamos el horario.",
       whatsapp: "Hola, quiero reservar un turno.",
       textoBotonWhatsapp: "Abrir WhatsApp",
+      palabras: ["turno", "reservar"],
       ia: "reservar"
     },
     {
