@@ -86,6 +86,13 @@
       escribiendo.remove();
       const datos = typeof r[0] === "string" ? { respuesta: r[0] } : r[0];
       agregarMensaje(datos.respuesta, "bot");
+      // TEMPORAL (diagnóstico): mostrar el código y el motivo del error debajo del mensaje
+      if (datos.diagnostico) {
+        const detalle = document.createElement("div");
+        detalle.className = "diagnostico";
+        detalle.textContent = "Detalle: " + datos.diagnostico;
+        mensajes.appendChild(detalle);
+      }
       if (datos.guardar !== false) recordar("bot", datos.respuesta);
       if (alTerminar) alTerminar(datos);
       mostrarOpciones();
@@ -102,15 +109,20 @@
       body: JSON.stringify({ mensaje: texto, historial: anteriores })
     })
       .then(function (r) {
-        if (!r.ok) throw new Error("Sin respuesta");
-        return r.json();
+        if (r.ok) return r.json();
+        // TEMPORAL (diagnóstico): leer el código y el motivo del error
+        return r.text().then(function (cuerpo) {
+          let detalle;
+          try { detalle = JSON.parse(cuerpo).diagnostico; } catch (e) { detalle = ""; }
+          throw new Error(detalle || ("Netlify respondió " + r.status + (cuerpo ? ": " + cuerpo.slice(0, 150) : "")));
+        });
       })
       .then(function (datos) {
         if (!datos || typeof datos.respuesta !== "string" || !datos.respuesta.trim()) throw new Error("Vacía");
         return datos;
       })
-      .catch(function () {
-        return { respuesta: CONFIG.sinRespuesta, guardar: false };
+      .catch(function (e) {
+        return { respuesta: CONFIG.sinRespuesta, guardar: false, diagnostico: e && e.message };
       });
   }
 

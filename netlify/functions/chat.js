@@ -8,10 +8,12 @@
 // =====================================================================
 const CONFIG = require("../../config.js");
 
-// Modelo Flash más nuevo del plan gratis. Si Google lo da de baja, se usa el de respaldo.
-const MODELO = "gemini-3.8-flash";
-const MODELO_RESPALDO = "gemini-flash-latest";
-const ESPERA_MAXIMA = 20000; // milisegundos
+// Modelo: "gemini-flash-latest" es el nombre oficial de Google que siempre apunta
+// al Flash más nuevo. Si no existe, se usa el de respaldo.
+const MODELO = "gemini-flash-latest";
+const MODELO_RESPALDO = "gemini-2.5-flash";
+// Netlify corta la función a los 10 segundos: todo tiene que terminar antes.
+const TIEMPO_TOTAL = 9000; // milisegundos
 
 const MAXIMO = CONFIG.maximoCaracteres || 300;
 const MEMORIA = CONFIG.memoria || 10;
@@ -22,6 +24,11 @@ function respuesta(estado, datos) {
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
     body: JSON.stringify(datos)
   };
+}
+
+// TEMPORAL (diagnóstico): nunca dejar que la clave aparezca en un mensaje.
+function ocultarClave(texto, clave) {
+  return String(texto).split(clave).join("[clave oculta]").slice(0, 400);
 }
 
 function botonDe(tipo) {
@@ -75,9 +82,9 @@ function limpiarHistorial(historial) {
   }, []);
 }
 
-async function preguntarAGemini(modelo, clave, cuerpo) {
+async function preguntarAGemini(modelo, clave, cuerpo, espera) {
   const control = new AbortController();
-  const reloj = setTimeout(function () { control.abort(); }, ESPERA_MAXIMA);
+  const reloj = setTimeout(function () { control.abort(); }, Math.max(espera, 500));
   try {
     return await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent", {
       method: "POST",
@@ -98,7 +105,7 @@ exports.handler = async function (evento) {
   const clave = (process.env.GEMINI_API_KEY || "").trim();
   if (!clave) {
     console.error("Falta la variable GEMINI_API_KEY en Netlify.");
-    return respuesta(503, { error: "sin-clave" });
+    return respuesta(503, { error: "sin-clave", diagnostico: "La función no encuentra GEMINI_API_KEY en Netlify." });
   }
 
   let datos;
@@ -127,22 +134,31 @@ exports.handler = async function (evento) {
         type: "OBJECT",
         properties: {
           respuesta: { type: "STRING" },
-          boton: { type: "STRING", enum: ["ninguno", "reservar", "persona"] }
+          boton: { type: "STRING" }
         },
         required: ["respuesta", "boton"]
       }
     }
   };
 
+  const inicio = Date.now();
+  let modelo = MODELO;
   try {
-    let r = await preguntarAGemini(MODELO, clave, cuerpo);
-    if (r.status === 404) r = await preguntarAGemini(MODELO_RESPALDO, clave, cuerpo);
+    let r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_TOTAL);
+    if (r.status === 404) {
+      modelo = MODELO_RESPALDO;
+      r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_TOTAL - (Date.now() - inicio));
+    }
 
     const gemini = await r.json().catch(function () { return {}; });
     if (!r.ok) {
-      // Nunca se muestra la clave: solo el código y el mensaje de Google.
-      console.error("Gemini respondió", r.status, gemini && gemini.error && gemini.error.message);
-      return respuesta(r.status === 429 ? 429 : 502, { error: "sin-respuesta" });
+      const err = (gemini && gemini.error) || {};
+      const motivos = (err.details || []).map(function (d) { return d && d.reason; }).filter(Boolean);
+      const diagnostico = "Gemini " + r.status + " " + (err.status || "") +
+        (motivos.length ? " (" + motivos.join(", ") + ")" : "") + ": " + (err.message || "sin detalle") +
+        " [modelo " + modelo + "]";
+      console.error(ocultarClave(diagnostico, clave));
+      return respuesta(r.status === 429 ? 429 : 502, { error: "sin-respuesta", diagnostico: ocultarClave(diagnostico, clave) });
     }
 
     const partes = (((gemini.candidates || [])[0] || {}).content || {}).parts || [];
@@ -155,7 +171,10 @@ exports.handler = async function (evento) {
     const opcion = tipo ? botonDe(tipo) : null;
     return respuesta(200, { respuesta: contestacion, boton: opcion ? opcion.titulo : "" });
   } catch (e) {
-    console.error("No se pudo obtener respuesta de Gemini:", e && e.message);
-    return respuesta(502, { error: "sin-respuesta" });
+    const diagnostico = e && e.name === "AbortError"
+      ? "Gemini tardó más de " + (TIEMPO_TOTAL / 1000) + " segundos [modelo " + modelo + "]"
+      : "Error al leer la respuesta de Gemini: " + ((e && e.message) || "desconocido") + " [modelo " + modelo + "]";
+    console.error(ocultarClave(diagnostico, clave));
+    return respuesta(502, { error: "sin-respuesta", diagnostico: ocultarClave(diagnostico, clave) });
   }
 };
