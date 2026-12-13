@@ -1,1 +1,1 @@
-Barbería El Filo - chatbot con IA (versión 2, cambio 5: gemini-2.5-flash-lite sin pensar)
+Barbería El Filo - chatbot con IA (versión 2, cambio 6: gemini-3.5-flash-lite, pensamiento mínimo)

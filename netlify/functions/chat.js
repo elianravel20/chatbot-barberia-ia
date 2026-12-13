@@ -8,12 +8,13 @@
 // =====================================================================
 const CONFIG = require("../../config.js");
 
-// Modelos rápidos del plan gratis, sin modo de pensar. Si el primero falla, se usa el de respaldo.
-const MODELO = "gemini-2.5-flash-lite";
-const MODELO_RESPALDO = "gemini-2.5-flash";
+// Modelo: usar SIEMPRE "gemini-3.5-flash-lite" (el que indica Google). Nunca inventar nombres de modelo.
+const MODELO = "gemini-3.5-flash-lite";
+// Pensamiento al mínimo para que responda rápido. Si el modelo no acepta "minimal", se reintenta con "low".
+const PENSAMIENTO = "minimal";
+const PENSAMIENTO_RESPALDO = "low";
 // Netlify corta la función a los 10 segundos: todo tiene que terminar antes.
-const TIEMPO_TOTAL = 9000;  // milisegundos, en total
-const TIEMPO_PRIMERO = 6000; // milisegundos para el primer modelo (el resto queda para el respaldo)
+const TIEMPO_TOTAL = 9000; // milisegundos
 const MAXIMO_PALABRAS = 150;
 
 const MAXIMO = CONFIG.maximoCaracteres || 300;
@@ -130,10 +131,10 @@ exports.handler = async function (evento) {
     systemInstruction: { parts: [{ text: instrucciones() }] },
     contents: contenidos,
     generationConfig: {
-      // Sin modo de pensar, para que responda rápido
-      thinkingConfig: { thinkingBudget: 0 },
-      // Tope de largo (unas 150 palabras más el formato de la respuesta)
-      maxOutputTokens: 400,
+      // Pensamiento al mínimo, para que responda rápido
+      thinkingConfig: { thinkingLevel: PENSAMIENTO },
+      // Tope de largo (unas 150 palabras más el formato y el poco pensamiento)
+      maxOutputTokens: 800,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
@@ -149,20 +150,17 @@ exports.handler = async function (evento) {
   const inicio = Date.now();
   let modelo = MODELO;
   try {
-    let r;
-    let fallaPrimero = "";
-    try {
-      r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_PRIMERO);
-      if (r.status === 404 || r.status === 429 || r.status >= 500) fallaPrimero = "respondió " + r.status;
-    } catch (e) {
-      if (!(e && e.name === "AbortError")) throw e;
-      fallaPrimero = "tardó más de " + (TIEMPO_PRIMERO / 1000) + " segundos";
-    }
-    // Respaldo: si el primer modelo no existe, está ocupado, sin cuota o tardó demasiado
-    if (fallaPrimero) {
-      console.error("El modelo " + modelo + " " + fallaPrimero + "; se usa " + MODELO_RESPALDO);
-      modelo = MODELO_RESPALDO + " (respaldo; " + MODELO + " " + fallaPrimero + ")";
-      r = await preguntarAGemini(MODELO_RESPALDO, clave, cuerpo, TIEMPO_TOTAL - (Date.now() - inicio));
+    let r = await preguntarAGemini(MODELO, clave, cuerpo, TIEMPO_TOTAL);
+    // Si el modelo no acepta el pensamiento "minimal", reintentar con "low"
+    if (r.status === 400) {
+      const error = await r.clone().json().catch(function () { return {}; });
+      const mensajeError = String((error.error && error.error.message) || "");
+      if (/think/i.test(mensajeError)) {
+        console.error("El modelo no acepta pensamiento " + PENSAMIENTO + "; se usa " + PENSAMIENTO_RESPALDO);
+        cuerpo.generationConfig.thinkingConfig = { thinkingLevel: PENSAMIENTO_RESPALDO };
+        modelo = MODELO + ", pensamiento " + PENSAMIENTO_RESPALDO;
+        r = await preguntarAGemini(MODELO, clave, cuerpo, TIEMPO_TOTAL - (Date.now() - inicio));
+      }
     }
 
     const gemini = await r.json().catch(function () { return {}; });
