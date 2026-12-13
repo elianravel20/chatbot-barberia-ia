@@ -1,6 +1,7 @@
 // =====================================================================
 //  DATOS DEL NEGOCIO (para un cliente nuevo, cambiar SOLO este archivo)
 //  La inteligencia artificial responde usando solo los datos de acá.
+//  Clave de Gemini: se carga solo en Netlify (variable GEMINI_API_KEY).
 // =====================================================================
 
 const CONFIG = {
