@@ -8,12 +8,13 @@
 // =====================================================================
 const CONFIG = require("../../config.js");
 
-// Modelo: "gemini-flash-latest" es el nombre oficial de Google que siempre apunta
-// al Flash más nuevo. Si no existe, se usa el de respaldo.
-const MODELO = "gemini-flash-latest";
+// Modelos rápidos del plan gratis, sin modo de pensar. Si el primero falla, se usa el de respaldo.
+const MODELO = "gemini-2.5-flash-lite";
 const MODELO_RESPALDO = "gemini-2.5-flash";
 // Netlify corta la función a los 10 segundos: todo tiene que terminar antes.
-const TIEMPO_TOTAL = 9000; // milisegundos
+const TIEMPO_TOTAL = 9000;  // milisegundos, en total
+const TIEMPO_PRIMERO = 6000; // milisegundos para el primer modelo (el resto queda para el respaldo)
+const MAXIMO_PALABRAS = 150;
 
 const MAXIMO = CONFIG.maximoCaracteres || 300;
 const MEMORIA = CONFIG.memoria || 10;
@@ -50,7 +51,7 @@ function instrucciones() {
     "",
     "REGLAS:",
     "1. Responde siempre en español, de forma amable, tratando al cliente de tú. Nunca uses voseo (nada de vos, tenés, querés, podés).",
-    "2. Respuestas cortas: de 1 a 3 frases. Sin listas, sin negritas ni otros formatos.",
+    "2. Respuestas cortas: de 1 a 3 frases, nunca más de " + MAXIMO_PALABRAS + " palabras. Sin listas, sin negritas ni otros formatos.",
     "3. Usa solo la información del negocio de arriba. Nunca inventes precios, servicios, horarios, direcciones, promociones ni ningún otro dato.",
     "4. Si te preguntan algo que no está en esa información, responde que no tienes ese dato y ofrece hablar con una persona por WhatsApp. En ese caso boton = \"persona\".",
     "5. Si el cliente quiere reservar un turno, dile que puede hacerlo por WhatsApp. En ese caso boton = \"reservar\".",
@@ -129,6 +130,10 @@ exports.handler = async function (evento) {
     systemInstruction: { parts: [{ text: instrucciones() }] },
     contents: contenidos,
     generationConfig: {
+      // Sin modo de pensar, para que responda rápido
+      thinkingConfig: { thinkingBudget: 0 },
+      // Tope de largo (unas 150 palabras más el formato de la respuesta)
+      maxOutputTokens: 400,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
@@ -144,10 +149,20 @@ exports.handler = async function (evento) {
   const inicio = Date.now();
   let modelo = MODELO;
   try {
-    let r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_TOTAL);
-    if (r.status === 404) {
-      modelo = MODELO_RESPALDO;
-      r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_TOTAL - (Date.now() - inicio));
+    let r;
+    let fallaPrimero = "";
+    try {
+      r = await preguntarAGemini(modelo, clave, cuerpo, TIEMPO_PRIMERO);
+      if (r.status === 404 || r.status === 429 || r.status >= 500) fallaPrimero = "respondió " + r.status;
+    } catch (e) {
+      if (!(e && e.name === "AbortError")) throw e;
+      fallaPrimero = "tardó más de " + (TIEMPO_PRIMERO / 1000) + " segundos";
+    }
+    // Respaldo: si el primer modelo no existe, está ocupado, sin cuota o tardó demasiado
+    if (fallaPrimero) {
+      console.error("El modelo " + modelo + " " + fallaPrimero + "; se usa " + MODELO_RESPALDO);
+      modelo = MODELO_RESPALDO + " (respaldo; " + MODELO + " " + fallaPrimero + ")";
+      r = await preguntarAGemini(MODELO_RESPALDO, clave, cuerpo, TIEMPO_TOTAL - (Date.now() - inicio));
     }
 
     const gemini = await r.json().catch(function () { return {}; });
@@ -164,7 +179,7 @@ exports.handler = async function (evento) {
     const partes = (((gemini.candidates || [])[0] || {}).content || {}).parts || [];
     const texto = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("");
     const salida = JSON.parse(texto);
-    const contestacion = String(salida.respuesta || "").trim().slice(0, 600);
+    const contestacion = String(salida.respuesta || "").trim().split(/\s+/).slice(0, MAXIMO_PALABRAS).join(" ").slice(0, 1200);
     if (!contestacion) throw new Error("Respuesta vacía");
 
     const tipo = salida.boton === "reservar" || salida.boton === "persona" ? salida.boton : "";
@@ -172,7 +187,7 @@ exports.handler = async function (evento) {
     return respuesta(200, { respuesta: contestacion, boton: opcion ? opcion.titulo : "" });
   } catch (e) {
     const diagnostico = e && e.name === "AbortError"
-      ? "Gemini tardó más de " + (TIEMPO_TOTAL / 1000) + " segundos [modelo " + modelo + "]"
+      ? "Gemini tardó demasiado [modelo " + modelo + "]"
       : "Error al leer la respuesta de Gemini: " + ((e && e.message) || "desconocido") + " [modelo " + modelo + "]";
     console.error(ocultarClave(diagnostico, clave));
     return respuesta(502, { error: "sin-respuesta", diagnostico: ocultarClave(diagnostico, clave) });
