@@ -13,7 +13,10 @@ Hecho con la plantilla `sistema-web/plantilla-chatbot-ia`. Seguir siempre las re
   Nunca en el código, en GitHub ni en el chat.
 - Se publica en Netlify (no en GitHub Pages).
 - Modelo de Gemini: usar SIEMPRE `gemini-3.5-flash-lite`, con el pensamiento al mínimo (`thinkingLevel: "minimal"`).
+  Límite de 9 segundos por respuesta (Netlify corta la función a los 10).
   Nunca inventar nombres de modelo: usar solo los que indica Google o el dueño.
+- Las palabras clave de `config.js` son solo el respaldo si Gemini falla: lo escrito siempre va primero a Gemini.
+- Cada publicación en Netlify gasta créditos: juntar siempre todos los cambios en un solo cambio (una sola subida a `main`).
 
 ## Datos de la ficha
 
@@ -26,4 +29,8 @@ Hecho con la plantilla `sistema-web/plantilla-chatbot-ia`. Seguir siempre las re
 - Lo escrito en la caja lo responde Gemini (función `netlify/functions/chat.js`, modelo `gemini-3.5-flash-lite`):
   solo datos de `config.js`, 1 a 3 frases (máximo unas 150 palabras), con tú, sin inventar, solo temas de la barbería,
   recuerda los últimos 10 mensajes, máximo 300 caracteres por mensaje.
-- Si Gemini falla o se pasa del límite gratis: "Ahora no puedo responder, elige una de estas opciones." y los botones.
+- El bot responde primero directo a la pregunta y después agrega el dato
+  (ej.: "Los lunes no abrimos. Atendemos de martes a sábado, de 10 a 20 horas.").
+- El botón que se muestra en amarillo no se repite en la lista de botones de abajo.
+- Si Gemini falla: respuesta por palabras clave; si ninguna coincide,
+  "Ahora no puedo responder, elige una de estas opciones." y los botones.

@@ -59,13 +59,15 @@
     return div;
   }
 
-  function mostrarOpciones() {
+  // Muestra los botones. "destacada" es la opción que ya se mostró en amarillo: no se repite.
+  function mostrarOpciones(destacada) {
     const anteriores = mensajes.querySelector(".opciones");
     if (anteriores) anteriores.remove();
 
     const grupo = document.createElement("div");
     grupo.className = "opciones";
     CONFIG.opciones.forEach(function (opcion) {
+      if (opcion === destacada) return;
       const boton = document.createElement("button");
       boton.type = "button";
       boton.textContent = opcion.titulo;
@@ -85,6 +87,7 @@
     enlace.textContent = opcion.textoBotonWhatsapp || opcion.titulo;
     mensajes.appendChild(enlace);
     bajar();
+    return opcion;
   }
 
   // Muestra "escribiendo..." y después la respuesta.
@@ -98,21 +101,15 @@
       escribiendo.remove();
       const datos = typeof r[0] === "string" ? { respuesta: r[0] } : r[0];
       agregarMensaje(datos.respuesta, "bot");
-      // TEMPORAL (diagnóstico): mostrar el código y el motivo del error debajo del mensaje
-      if (datos.diagnostico) {
-        const detalle = document.createElement("div");
-        detalle.className = "diagnostico";
-        detalle.textContent = "Detalle: " + datos.diagnostico;
-        mensajes.appendChild(detalle);
-      }
       if (datos.guardar !== false) recordar("bot", datos.respuesta);
-      if (alTerminar) alTerminar(datos);
-      mostrarOpciones();
+      const destacada = alTerminar ? alTerminar(datos) : null;
+      mostrarOpciones(destacada);
       ocupado = false;
     });
   }
 
-  // Pregunta a la inteligencia artificial. Si falla, devuelve el mensaje de "no puedo responder".
+  // Pregunta a la inteligencia artificial. Si falla, usa las palabras clave como respaldo
+  // y, si ninguna coincide, el mensaje de "no puedo responder".
   function preguntarIA(texto) {
     const anteriores = historial.slice();
     return fetch("/api/chat", {
@@ -121,25 +118,19 @@
       body: JSON.stringify({ mensaje: texto, historial: anteriores })
     })
       .then(function (r) {
-        if (r.ok) return r.json();
-        // TEMPORAL (diagnóstico): leer el código y el motivo del error
-        return r.text().then(function (cuerpo) {
-          let detalle;
-          try { detalle = JSON.parse(cuerpo).diagnostico; } catch (e) { detalle = ""; }
-          throw new Error(detalle || ("Netlify respondió " + r.status + (cuerpo ? ": " + cuerpo.slice(0, 150) : "")));
-        });
+        if (!r.ok) throw new Error("Sin respuesta");
+        return r.json();
       })
       .then(function (datos) {
         if (!datos || typeof datos.respuesta !== "string" || !datos.respuesta.trim()) throw new Error("Vacía");
         return datos;
       })
-      .catch(function (e) {
-        const diagnostico = (e && e.message) || "Error desconocido";
+      .catch(function () {
         const opcion = buscarPorPalabras(texto);
         if (opcion) {
-          return { respuesta: opcion.respuesta, boton: opcion.whatsapp ? opcion.titulo : "", guardar: false, diagnostico: diagnostico };
+          return { respuesta: opcion.respuesta, boton: opcion.whatsapp ? opcion.titulo : "", guardar: false };
         }
-        return { respuesta: CONFIG.sinRespuesta, guardar: false, diagnostico: diagnostico };
+        return { respuesta: CONFIG.sinRespuesta, guardar: false };
       });
   }
 
@@ -154,7 +145,7 @@
     }
 
     responder(opcion.respuesta, function () {
-      if (opcion.whatsapp) botonWhatsapp(opcion);
+      return opcion.whatsapp ? botonWhatsapp(opcion) : null;
     });
   }
 
@@ -170,7 +161,7 @@
 
     responder(respuestaIA, function (datos) {
       const opcion = datos.boton && CONFIG.opciones.find(function (o) { return o.titulo === datos.boton && o.whatsapp; });
-      if (opcion) botonWhatsapp(opcion);
+      return opcion ? botonWhatsapp(opcion) : null;
     });
   });
 

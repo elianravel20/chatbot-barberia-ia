@@ -233,12 +233,3 @@ body {
     box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
   }
 }
-
-/* TEMPORAL (diagnóstico): detalle del error de Gemini */
-.diagnostico {
-  align-self: flex-start;
-  max-width: 85%;
-  font-size: .8rem;
-  color: #ff8a8a;
-  word-wrap: break-word;
-}
