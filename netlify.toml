@@ -12,3 +12,9 @@
   from = "/api/chat"
   to = "/.netlify/functions/chat"
   status = 200
+
+# Atajo: abrir una vez /conectar-telegram en el navegador para conectar el bot de Telegram
+[[redirects]]
+  from = "/conectar-telegram"
+  to = "/.netlify/functions/telegram-conectar"
+  status = 200

@@ -34,3 +34,14 @@ Hecho con la plantilla `sistema-web/plantilla-chatbot-ia`. Seguir siempre las re
 - El botón que se muestra en amarillo no se repite en la lista de botones de abajo.
 - Si Gemini falla: respuesta por palabras clave; si ninguna coincide,
   "Ahora no puedo responder, elige una de estas opciones." y los botones.
+
+## Telegram
+
+- El mismo chatbot también responde en Telegram (`netlify/functions/telegram.js`), con la misma lógica de Gemini
+  de la página (usa `chat.js`): mismo modelo, mismos datos de `config.js`, mismo estilo. La página web no cambia.
+- `/start` responde el saludo. Si no es texto (foto, audio, sticker): "Por ahora solo entiendo mensajes de texto...".
+- Siempre contesta "OK" a Telegram. Si Gemini falla o tarda, usa las palabras clave.
+- Clave del bot solo en Netlify como variable secreta `TELEGRAM_BOT_TOKEN`: nunca en el código, en GitHub ni en el chat.
+- Para conectar el bot: abrir una vez `https://<sitio>.netlify.app/conectar-telegram` (función `telegram-conectar.js`,
+  hace `setWebhook` con `secret_token`). Repetir si se cambia la clave.
+- Pasos para cualquier cliente: `sistema-web/plantilla-chatbot-ia/INSTRUCCIONES.md`, sección "Bot de Telegram".

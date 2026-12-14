@@ -1,1 +1,1 @@
-Barbería El Filo - chatbot con IA (versión 2, cambio 7: pulido final)
+Barbería El Filo - chatbot con IA (versión 2, cambio 8: bot de Telegram)
